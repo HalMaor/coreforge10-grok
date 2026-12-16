@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "score": "7/7",
+  "host": "hecate",
+  "cf10_version": "2.2.1",
+  "rule_body_o200k": 174,
+  "wrapped_rule_o200k": 198,
+  "rule_changed": false,
+  "sandbox_home": "/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-zz6mb4ma/home",
+  "package": "/Users/ryanpaulpetersen/MCP-CF9/plugins/grok-build",
+  "models_invoked": [
+    "grok-4.7",
+    "grok-4.7-build-fast",
+    "grok-4.6",
+    "grok-4.5",
+    "grok-4.3",
+    "grok-4.20-0309-reasoning",
+    "grok-4.20-0309-non-reasoning"
+  ],
+  "models_not_invoked": [
+    "grok-4.7-latest",
+    "grok-4.20",
+    "grok-4.20-multi-agent-0309",
+    "grok-imagine-image",
+    "grok-imagine-image-2.0",
+    "grok-imagine-video",
+    "grok-imagine-video-1.5",
+    "grok-imagine-video-1.5-lite"
+  ],
+  "differed": "No model had a cheaper correct route than the current rule. grok-4.5 called cf10_multicore_status once during publish and produced no URL. API grok-4.3 and both grok-4.20 chat ids called status or batch on follow-up, publish, or remember; those calls did not return the quota.",
+  "note_sha256": "4386866325e6feb731541f6ef468a1dd7454a41332067216e3eb4e01ba0f2bdb"
+}

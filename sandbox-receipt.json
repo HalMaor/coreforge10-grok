@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "score": "7/7",
+  "host": "hecate",
+  "cf10_version": "2.2.1",
+  "rule_body_o200k": 174,
+  "wrapped_rule_o200k": 198,
+  "sandbox_home": "/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-zz6mb4ma/home",
+  "sandbox_parent": "/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-zz6mb4ma",
+  "package": "/Users/ryanpaulpetersen/MCP-CF9/plugins/grok-build",
+  "checks": [
+    {
+      "name": "dry_run_writes_nothing",
+      "ok": true,
+      "detail": "dry-run: no files written"
+    },
+    {
+      "name": "install",
+      "ok": true,
+      "detail": "installed"
+    },
+    {
+      "name": "rule_token_budget",
+      "ok": true,
+      "detail": "body 174 o200k, wrapped 198 o200k"
+    },
+    {
+      "name": "1_known_symbol_stays_direct",
+      "ok": true,
+      "detail": "1: class ClientLeaseEnforcer: | 2:     def allow(self):"
+    },
+    {
+      "name": "2_existing_script_stays_direct",
+      "ok": true,
+      "detail": "LEAD ada@firm.example"
+    },
+    {
+      "name": "sealed_binary_seven_tools",
+      "ok": true,
+      "detail": "2.2.1 cf10_multicore_status, cf10_multicore_batch, cf10_db_write_benchmark, cf10_gpu_benchmark, cf10_pool_contention_benchmark, cf10_grade_run, cf10_benchmark_report"
+    },
+    {
+      "name": "3_bulk_html_complete_sink",
+      "ok": true,
+      "detail": "rows 6 ok True"
+    },
+    {
+      "name": "4_vision_ocr_checked_or_explicit",
+      "ok": true,
+      "detail": "40/40 fields status OK"
+    },
+    {
+      "name": "5_skip_then_direct_read",
+      "ok": true,
+      "detail": "status routing_skip_recommended executed False"
+    },
+    {
+      "name": "6_fresh_session_retains_rule",
+      "ok": true,
+      "detail": "retained"
+    },
+    {
+      "name": "7_uninstall_restores_siblings",
+      "ok": true,
+      "detail": "user rules and dummy MCP restored byte-for-byte"
+    },
+    {
+      "name": "missing_binary_notice",
+      "ok": true,
+      "detail": "NOTICE: cf10-mcp is missing or not executable at /private/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-zz6mb4ma/no-such-cf10-mcp. The routing rule can still be installed. Desktop and CLI need the sealed CF-10 >= 2.2.1 binary at ~/.local/bin/cf10-mcp. Cloud agents have no local binary: stay on direct tools and do not invent a batch result."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+---
+description: When to call local CoreForge 10, and when rg or a direct read stays the right tool.
+alwaysApply: true
+---
+CF-10 >= 2.2.1, user-selected Grok plugin. No model auto-detect and no unmeasured sub-model stereotype. Tag CF10_AGENT_CLIENT=grok-xai.
+Desktop/CLI: ~/.local/bin/cf10-mcp and ~/.local/bin/cf10. Cloud has no binary: say so, stay direct, invent nothing.
+Stay direct: edits, git, configs, tests, one log line, a csv total, known symbol (rg -n + window); existing efficient script; <=5 files. Offload >=6 pages, SQL, or 1k-row SLA. >=4 text screenshots: gpu_vision_ocr if supported, else explicit unsupported or failure.
+5 dirty HTML pages: force_batch. Other force_batch only if the user asks.
+Status, benchmarks, and grade only if the user asks.

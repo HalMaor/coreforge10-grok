@@ -1,0 +1,14 @@
+{
+  "name": "coreforge-cf10",
+  "version": "1.0.0",
+  "description": "User-selected Grok Build routing for local CoreForge 10. Always-on rule plus on-demand skill. Does not ship the sealed binary.",
+  "author": {
+    "name": "Accurate Ventures LLC",
+    "email": "admin@coreforge10.com"
+  },
+  "license": "MIT",
+  "keywords": ["coreforge", "cf10", "local-offload"],
+  "rules": "rules/",
+  "skills": "skills/",
+  "mcpServers": "mcp.json"
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "coreforge-cf10": {
+      "type": "stdio",
+      "command": "cf10-mcp",
+      "env": {
+        "CF10_AGENT_CLIENT": "grok-xai"
+      }
+    }
+  }
+}

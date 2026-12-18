@@ -2,7 +2,11 @@
   "mcpServers": {
     "coreforge-cf10": {
       "type": "stdio",
-      "command": "cf10-mcp",
+      "command": "/bin/sh",
+      "args": [
+        "-c",
+        "BIN=\"$CF10_AGENT_BIN\"; [ -n \"$BIN\" ] || BIN=\"$CF10_MCP_BIN\"; [ -n \"$BIN\" ] || BIN=\"$HOME/.local/bin/cf10-agent\"; if [ ! -x \"$BIN\" ]; then BIN=\"$(command -v cf10-agent 2>/dev/null || true)\"; fi; if [ ! -x \"$BIN\" ]; then BIN=\"$HOME/.local/bin/cf10-mcp\"; fi; if [ ! -x \"$BIN\" ]; then BIN=\"$(command -v cf10-mcp 2>/dev/null || true)\"; fi; if [ ! -x \"$BIN\" ]; then echo \"CoreForge 10 binary (cf10-agent >= 3.1.0 or cf10-mcp >= 2.2.1) not found at ~/.local/bin/. Install CoreForge 10 from https://coreforge10.com first.\" >&2; exit 127; fi; if [ -z \"$CF10_CANONICAL_BIN\" ] && [ -e \"$(dirname \"$BIN\")/cf10\" ]; then export CF10_CANONICAL_BIN=\"$(dirname \"$BIN\")/cf10\"; fi; exec \"$BIN\""
+      ],
       "env": {
         "CF10_AGENT_CLIENT": "grok-xai"
       }

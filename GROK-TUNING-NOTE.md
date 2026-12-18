@@ -1,5 +1,7 @@
 # Grok plugin tuning
 
+Superseded by plugin v0.4.1. The wiring below is the CF-10 2.2.1 record. v0.4.1 calls `cf10-agent` (2 tools). `cf10-mcp` is the fallback only.
+
 Sealed CF-10 2.2.1 on Hecate, o200k, temp files and a temp runtime. Live `~/.grok` was not written. The five workflows below were called. Gemini report sections 4 and 5 were read. Section 5's other-model token cuts were not copied onto Grok.
 
 ## Won

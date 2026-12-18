@@ -2,7 +2,7 @@
 
 Plain-text Grok plugin for local CoreForge 10. The user picks this plugin. It does not auto-detect a model and it does not ship a sub-model stereotype.
 
-Engine requirement: CF-10 >= 2.2.1, already installed as `~/.local/bin/cf10-mcp` (stdio) and `~/.local/bin/cf10` (CLI). Tag: `CF10_AGENT_CLIENT=grok-xai`.
+Engine requirement: CF-10 >= 3.1.0. Plugin v0.4.1. Default stdio server is `~/.local/bin/cf10-agent` (2 tools). `cf10-mcp` is the fallback only, when `cf10-agent` is missing. The launcher exports `CF10_CANONICAL_BIN` so a resident process hot-reloads the installed engine on the next tool call. Tag: `CF10_AGENT_CLIENT=grok-xai`.
 
 ## Alignment
 
@@ -19,21 +19,20 @@ Marketplace security says plugins are open text and no binaries are shipped. Thi
 
 | Surface | Local binary | What to do |
 |---|---|---|
-| Grok Build desktop | Yes, when `~/.local/bin/cf10-mcp` is installed | Enable the plugin. The always-on rule is in `rules/`. The skill loads on demand. |
+| Grok Build desktop | Yes, when `~/.local/bin/cf10-agent` is installed | Enable the plugin. The always-on rule is in `rules/`. The skill loads on demand. |
 | Grok CLI | Yes, same binary | `install.py` writes the rule into `.grok/AGENTS.md` between the CoreForge markers and registers stdio MCP under `.grok/mcp.json`. |
-| Cloud agent | No. The cloud VM cannot spawn the user's `cf10-mcp`. | Say the local binary is absent and stay on `rg`, direct reads, and existing scripts. Do not invent a sink, an OCR reading, or a skip receipt. |
+| Cloud agent | No. The cloud VM cannot spawn the user's `cf10-agent`. | Say the local binary is absent and stay on `rg`, direct reads, and existing scripts. Do not invent a sink, an OCR reading, or a skip receipt. |
 
-`cf10-mcp` on `PATH` is what the shipped `mcp.json` calls. The installer writes the absolute `~/.local/bin/cf10-mcp` path into the home MCP file so a desktop app with a short `PATH` still finds it, and it sets `CF10_AGENT_CLIENT=grok-xai`.
+The shipped `mcp.json` and `.mcp.json` start `/bin/sh` with the `CF10_CANONICAL_BIN` guard, then `cf10-agent`. `cf10-mcp` is used only when `cf10-agent` is not executable. The installer writes that same launcher into the home MCP file and sets `CF10_AGENT_CLIENT=grok-xai`.
 
 ## Routing
 
-- Stay direct for an edit, git history, one log line, a config read, test output, a csv total, a known symbol (`rg -n`, then a short line window), an existing efficient script, and 5 or fewer known files.
-- Offload at 6 or more pages, a SQL load, or a 1,000-row SLA audit, and write a complete sink. Non-contact CSV uses `normalize_contacts` false. Above 125,000 rows, `pack_chunk_rows` is 100.
-- A question, lookup, summary, or repo path that contains a phrase uses `rg -n` first. Semantic search returned one of three quota lines; `rg` returned all three.
-- At 5 dirty HTML pages, `force_batch`. At 6 the extract runs without it.
-- At 4 or more text screenshots, call `gpu_vision_ocr` only where Vision is supported. An unsupported host or a failed panel stays an explicit status. A picture with no text stays direct.
+- Stay direct for 1-5 text edits, git history, one log line, a config read, test output, a csv total, a known symbol (`rg -n`, then a short line window), and an existing efficient script.
+- Offload 6 or more PDFs, scanned PDFs, docx, xlsx, or saved HTML pages. Under 6, `force_batch` only when the host cannot read the file. Write `text_output_path` or a sink and read that handoff, not the source.
+- A large or nested JSON/CSV log uses `large_file_reduce`. Trust the GRP line.
+- At 4 or more text images, call `gpu_vision_ocr` with `text_output_path`. An unsupported host or a failed panel stays an explicit status. A picture with no text stays direct.
 - Status, benchmarks, grade, and the benchmark report only if the user asks.
-- `routing_skip_recommended` means the engine did not run and wrote nothing. Read the files directly. Other `force_batch` calls only if the user asks.
+- `routing_skip_recommended`, or a `SKIP` line, means the engine did not run and wrote nothing. Read text files directly. Other `force_batch` calls only if the user asks.
 
 The persistent rule is the body of `rules/coreforge-cf10.mdc`. In a shared markdown file the installer wraps that body:
 
@@ -53,7 +52,7 @@ python3 install.py --home "$TMPDIR/cf10-grok-home" --dry-run
 python3 install.py --home "$TMPDIR/cf10-grok-home" --uninstall
 ```
 
-It preserves text outside the markers and every MCP server other than `coreforge-cf10`. If `cf10-mcp` is missing it prints a NOTICE and still installs the rule, so a later binary install has the routing text. It does not invent tool results.
+It preserves text outside the markers and every MCP server other than `coreforge-cf10`. If `cf10-agent` is missing it prints a NOTICE and still installs the rule. The launcher then uses `cf10-mcp` only as the fallback. It does not invent tool results.
 
 `python3 accept.py` runs the seven sandbox checks against a temporary `--home` and the sealed local binary. It does not edit `~/.grok`, `~/.claude`, `~/.codex`, or `~/.gemini`.
 
@@ -61,12 +60,12 @@ It preserves text outside the markers and every MCP server other than `coreforge
 
 Zero user content leaves the machine.
 
-- All `cf10-mcp` tool calls (`cf10_multicore_batch`, `cf10_multicore_status`, and local benchmarks) and `cf10 run-batch` executions run 100% locally on the user's computer.
+- All `cf10-agent` tool calls (`cf10_multicore_batch` and `cf10_multicore_status`) and `cf10 run-batch` executions run 100% locally on the user's computer.
 - Zero source files, prompts, filenames, HTML pages, CSV/SQL rows, screenshots, OCR outputs, or usage telemetry (`~/.cf10_runtime/agents/<slug>/telemetry.jsonl` stays strictly on local disk) are ever transmitted over the network.
 
 The compiled `cf10` binary has two license endpoints and no others.
 
-- Explicit CLI activation, only when the user runs `cf10 activate --license-key <KEY>` (the plugin never calls this): `POST /v1/license/activate` or `/v1/license/renew` at `https://codeforge-cf10-hub.albatross-weather-storm-catalog.workers.dev/v1/license/activate`. The JSON body is `{"license_key": "<key>", "machine_fingerprint_sha256": "<64-hex one-way SHA-256 host hardware hash>", "binary_version": "2.2.1", "cores_detected": <int>, "client_epoch": <unix_timestamp>}`. The Ed25519 lease is saved at `~/.cf10_runtime/state/node_lease.signed.json`.
+- Explicit CLI activation, only when the user runs `cf10 activate --license-key <KEY>` (the plugin never calls this): `POST /v1/license/activate` or `/v1/license/renew` at `https://codeforge-cf10-hub.albatross-weather-storm-catalog.workers.dev/v1/license/activate`. The JSON body is `{"license_key": "<key>", "machine_fingerprint_sha256": "<64-hex one-way SHA-256 host hardware hash>", "binary_version": "<installed engine version>", "cores_detected": <int>, "client_epoch": <unix_timestamp>}`. The Ed25519 lease is saved at `~/.cf10_runtime/state/node_lease.signed.json`.
 - Read-only revocation check: `GET /v1/license/crl` with headers `Accept: application/json` and `User-Agent: AccurateVentures-CRL/1.0`. Zero query parameters, zero license IDs, and zero machine identifiers are sent.
 
 Public installer:
@@ -81,6 +80,7 @@ This directory is the root of the Grok wrapper (`HalMaor/coreforge10-grok`). It 
 
 ## License & Legal
 
-- **Grok Plugin Wrapper (this repository):** Licensed under the [MIT License](LICENSE). The MIT License applies solely to the plain-text plugin manifests, launcher/hook scripts, rules, and skill instructions in this repository.
-- **CoreForge 10 Engine (`cf10` / `cf10-mcp`):** Separately installed proprietary compiled software (`© 2026 CoreForge 10 LLC & Accurate Ventures, LLC. All Rights Reserved. U.S. Patent Pending.`), governed by the CoreForge 10 Engine License Agreement at https://coreforge10.com — not licensed under the MIT License.
-- **Trademarks:** `CoreForge 10™` and `CodeForge 10™` are trademarks of Accurate Ventures, LLC. No trademark rights are granted by the wrapper license.
+- **Plugin / Extension Wrapper (this repository):** Licensed under the [MIT License](LICENSE). The MIT License applies **solely** to the plain-text plugin manifests, launcher/hook/installer scripts, rules, subagent/command definitions, and skill instructions in this repository (`0` compiled engine binaries or proprietary engine source included).
+- **CoreForge 10 Engine (**`cf10`** / **`cf10-agent`** / **`cf10-mcp`**):** Separately installed proprietary compiled software governed by the **CoreForge 10 Terms of Service & End-User License Agreement (**`CF10-TERMS-EULA-1.1`**, SHA-256 **`914888eed14b8ed9244df403405ba59876ae005d988f3d80304d631107764203`**)** at https://coreforge10.com/terms/ (raw Markdown: https://coreforge10.com/cf10-terms-and-eula-v1.md) and Privacy Notice at https://coreforge10.com/privacy-notice/ — **not** licensed under the MIT License. Automated AI agents cannot accept the EULA on a human user's behalf.
+- **Qualified Native Retail Platform Today:** **macOS Apple Silicon (**`darwin-arm64`**, macOS 14+, Apple M4 verified)**; native Linux and Windows retail packages are held until clean-machine qualification completes (https://coreforge10.com/#compatibility).
+- **Copyright, Corporate Entity & Trademarks:** `© 2026 Accurate Ventures, LLC (CoreForge 10™; commercial distribution transitioning to CoreForge 10 LLC effective January 1, 2027). All Rights Reserved. U.S. Patent Pending.` `CoreForge 10™` and `CodeForge 10™` are trademarks of Accurate Ventures, LLC. No trademark rights are granted by the wrapper license. Key-free account recovery & seat release: https://coreforge10.com/account/ · Support: `admin@coreforge10.com`.

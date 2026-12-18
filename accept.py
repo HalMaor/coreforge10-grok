@@ -47,7 +47,7 @@ class Mcp:
         env = dict(os.environ)
         env["CF10_AGENT_CLIENT"] = "grok-xai"
         self.proc = subprocess.Popen(
-            [str(Path.home() / ".local" / "bin" / "cf10-mcp")],
+            [str(Path.home() / ".local" / "bin" / "cf10-agent")],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -58,7 +58,7 @@ class Mcp:
         init = self.rpc("initialize", {
             "protocolVersion": "2024-11-05",
             "capabilities": {},
-            "clientInfo": {"name": "grok-xai", "version": "2.2.1"},
+            "clientInfo": {"name": "grok-xai", "version": "0.4"},
         })
         self.version = init["result"]["serverInfo"]["version"]
         listed = self.rpc("tools/list", {})["result"]["tools"]
@@ -76,7 +76,9 @@ class Mcp:
         return json.loads(line)
 
     def call(self, arguments: dict) -> dict:
-        resp = self.rpc("tools/call", {"name": "cf10_multicore_batch", "arguments": arguments})
+        payload = dict(arguments)
+        payload.setdefault("wire_format", "json")
+        resp = self.rpc("tools/call", {"name": "cf10_multicore_batch", "arguments": payload})
         return json.loads(resp["result"]["content"][0]["text"])
 
     def close(self) -> None:
@@ -139,7 +141,21 @@ def main() -> int:
         dry.stderr.strip() or dry.stdout.strip().splitlines()[-1],
     )
     installed = run_install(home)
-    add("install", installed.returncode == 0 and "coreforge-cf10" in (grok / "mcp.json").read_text(encoding="utf-8"), installed.stderr.strip() or "installed")
+    mcp_body = (grok / "mcp.json").read_text(encoding="utf-8")
+    mcp_doc = json.loads(mcp_body)
+    launcher = mcp_doc["mcpServers"]["coreforge-cf10"]["args"][1]
+    guard = 'if [ -z "$CF10_CANONICAL_BIN" ] && [ -e "$(dirname "$BIN")/cf10" ]; then export CF10_CANONICAL_BIN="$(dirname "$BIN")/cf10"; fi'
+    agent_at = launcher.find('BIN="$HOME/.local/bin/cf10-agent"')
+    mcp_at = launcher.find('BIN="$HOME/.local/bin/cf10-mcp"')
+    guard_at = launcher.find(guard)
+    add(
+        "install",
+        installed.returncode == 0
+        and mcp_doc["mcpServers"]["coreforge-cf10"]["command"] == "/bin/sh"
+        and 'export CF10_CANONICAL_BIN="$HOME/.local/bin/cf10"' not in launcher
+        and 0 <= agent_at < mcp_at < guard_at,
+        installed.stderr.strip() or "installed cf10-agent launcher",
+    )
 
     agents = (grok / "AGENTS.md").read_text(encoding="utf-8")
     begin = agents.find("<!-- BEGIN COREFORGE-CF10-INSTRUCTIONS -->")
@@ -181,7 +197,11 @@ def main() -> int:
 
     mcp = Mcp()
     try:
-        add("sealed_binary_seven_tools", mcp.version == "2.2.1" and len(mcp.tools) == 7, f"{mcp.version} {', '.join(mcp.tools)}")
+        add(
+            "sealed_binary_two_tools",
+            mcp.version == "3.1.0" and mcp.tools == ["cf10_multicore_status", "cf10_multicore_batch"],
+            f"{mcp.version} {', '.join(mcp.tools)}",
+        )
 
         # 3. Six dirty pages, complete sink.
         pages = FIXTURES / "d1_html" / "pages_6.json"
@@ -288,7 +308,8 @@ def main() -> int:
         "ok": all(c["ok"] for c in checks) and len(numbered) == 7,
         "score": f"{sum(1 for c in numbered if c['ok'])}/7",
         "host": platform.node(),
-        "cf10_version": "2.2.1",
+        "cf10_version": "3.1.0",
+        "plugin_version": "0.4.1",
         "rule_body_o200k": body_tokens,
         "wrapped_rule_o200k": wrapped_tokens,
         "sandbox_home": str(home),

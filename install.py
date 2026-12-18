@@ -41,17 +41,18 @@ def marked_block() -> str:
 
 
 def default_mcp_bin() -> Path:
-    return Path.home() / ".local" / "bin" / "cf10-mcp"
+    return Path.home() / ".local" / "bin" / "cf10-agent"
 
 
 def notice_if_missing(mcp_bin: Path) -> str | None:
     if mcp_bin.is_file() and os.access(mcp_bin, os.X_OK):
         return None
     return (
-        f"NOTICE: cf10-mcp is missing or not executable at {mcp_bin}. "
+        f"NOTICE: cf10-agent is missing or not executable at {mcp_bin}. "
         "The routing rule can still be installed. Desktop and CLI need the sealed "
-        "CF-10 >= 2.2.1 binary at ~/.local/bin/cf10-mcp. Cloud agents have no local "
-        "binary: stay on direct tools and do not invent a batch result."
+        "CF-10 >= 3.1.0 binary at ~/.local/bin/cf10-agent. If that server is missing, "
+        "cf10-mcp is the fallback only. Cloud agents have no local binary: stay on "
+        "direct tools and do not invent a batch result."
     )
 
 
@@ -70,11 +71,16 @@ def engine_version(mcp_bin: Path) -> str | None:
 
 
 def server_entry(mcp_bin: Path) -> dict:
-    return {
-        "type": "stdio",
-        "command": str(mcp_bin),
-        "env": {"CF10_AGENT_CLIENT": "grok-xai"},
-    }
+    packaged = json.loads((plugin_root() / "mcp.json").read_text(encoding="utf-8"))
+    entry = packaged["mcpServers"][SERVER_KEY]
+    env = dict(entry.get("env") or {})
+    env["CF10_AGENT_CLIENT"] = "grok-xai"
+    if mcp_bin != default_mcp_bin():
+        env["CF10_MCP_BIN"] = str(mcp_bin)
+    else:
+        env.pop("CF10_MCP_BIN", None)
+    entry["env"] = env
+    return entry
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -121,8 +127,8 @@ def install(home: Path, mcp_bin: Path, dry_run: bool) -> int:
             print(f"NOTICE: could not read a version from {mcp_bin.parent / 'cf10'} dna-status.", file=sys.stderr)
         else:
             parts = tuple(int(p) for p in version.split(".") if p.isdigit())
-            if parts < (2, 2, 1):
-                print(f"NOTICE: CF-10 {version} is older than 2.2.1.", file=sys.stderr)
+            if parts < (3, 1, 0):
+                print(f"NOTICE: CF-10 {version} is older than 3.1.0.", file=sys.stderr)
                 return 1
     loc = paths(home)
     block = marked_block()
@@ -214,7 +220,7 @@ def main() -> int:
     parser.add_argument("--home", required=True, help="Sandbox or user home. Required.")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--uninstall", action="store_true")
-    parser.add_argument("--mcp-bin", default="", help="Override cf10-mcp path. Defaults to ~/.local/bin/cf10-mcp.")
+    parser.add_argument("--mcp-bin", default="", help="Override cf10-agent path. Defaults to ~/.local/bin/cf10-agent.")
     args = parser.parse_args()
     home = Path(args.home).expanduser().resolve()
     mcp_bin = Path(args.mcp_bin).expanduser().resolve() if args.mcp_bin else default_mcp_bin()

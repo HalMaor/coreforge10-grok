@@ -70,7 +70,7 @@ def engine_version(mcp_bin: Path) -> str | None:
     return ((doc.get("binary_seal") or {}).get("version"))
 
 
-def server_entry(mcp_bin: Path) -> dict:
+def server_entry(mcp_bin: Path, bridge: Path) -> dict:
     packaged = json.loads((plugin_root() / "mcp.json").read_text(encoding="utf-8"))
     entry = packaged["mcpServers"][SERVER_KEY]
     env = dict(entry.get("env") or {})
@@ -79,6 +79,7 @@ def server_entry(mcp_bin: Path) -> dict:
         env["CF10_MCP_BIN"] = str(mcp_bin)
     else:
         env.pop("CF10_MCP_BIN", None)
+    entry["args"] = [str(bridge)]
     entry["env"] = env
     return entry
 
@@ -95,16 +96,19 @@ def paths(home: Path) -> dict[str, Path]:
         "mcp": grok / "mcp.json",
         "rule": grok / "rules" / "coreforge-cf10.mdc",
         "manifest": grok / MANIFEST_NAME,
+        "bridge": grok / "coreforge-cf10-mcp-bridge.js",
     }
 
 
-def insert_mcp(original: str, mcp_bin: Path) -> tuple[str, int, str]:
+def insert_mcp(original: str, mcp_bin: Path, bridge: Path) -> tuple[str, int, str]:
     if f'"{SERVER_KEY}"' in original:
         raise SystemExit(f"{SERVER_KEY} is already present in mcp.json; uninstall before reinstalling")
     match = re.search(r'"mcpServers"\s*:\s*\{', original)
     if not match:
         raise SystemExit('mcp.json has no "mcpServers" object to extend')
-    snippet = '\n    "coreforge-cf10": ' + json.dumps(server_entry(mcp_bin), separators=(", ", ": ")) + ","
+    snippet = '\n    "coreforge-cf10": ' + json.dumps(server_entry(mcp_bin, bridge), separators=(", ", ": "))
+    if not original[match.end():].lstrip().startswith("}"):
+        snippet += ","
     updated = original[: match.end()] + snippet + original[match.end() :]
     return updated, match.end(), snippet
 
@@ -131,15 +135,18 @@ def install(home: Path, mcp_bin: Path, dry_run: bool) -> int:
                 print(f"NOTICE: CF-10 {version} is older than 3.1.0.", file=sys.stderr)
                 return 1
     loc = paths(home)
+    if loc["bridge"].exists() or loc["bridge"].is_symlink():
+        raise SystemExit("Existing CoreForge bridge; uninstall before reinstalling")
+    bridge = (plugin_root() / "server/cf10-mcp-bridge.js").read_bytes()
     block = marked_block()
     agents_original = loc["agents"].read_text(encoding="utf-8") if loc["agents"].is_file() else ""
     mcp_existed = loc["mcp"].is_file()
     mcp_original = loc["mcp"].read_text(encoding="utf-8") if mcp_existed else ""
     agents_new, prefix_len = apply_agents(agents_original, block)
     if mcp_existed:
-        mcp_new, insert_at, snippet = insert_mcp(mcp_original, mcp_bin)
+        mcp_new, insert_at, snippet = insert_mcp(mcp_original, mcp_bin, loc["bridge"])
     else:
-        mcp_new = json.dumps({"mcpServers": {SERVER_KEY: server_entry(mcp_bin)}}, indent=2) + "\n"
+        mcp_new = json.dumps({"mcpServers": {SERVER_KEY: server_entry(mcp_bin, loc["bridge"])}}, indent=2) + "\n"
         insert_at = 0
         snippet = ""
     rule_text = (plugin_root() / "rules" / "coreforge-cf10.mdc").read_text(encoding="utf-8")
@@ -155,6 +162,7 @@ def install(home: Path, mcp_bin: Path, dry_run: bool) -> int:
     loc["agents"].write_text(agents_new, encoding="utf-8")
     loc["mcp"].write_text(mcp_new, encoding="utf-8")
     loc["rule"].write_text(rule_text, encoding="utf-8")
+    loc["bridge"].write_bytes(bridge)
     manifest = {
         "agents_existed": agents_original != "",
         "agents_prefix_len": prefix_len,
@@ -164,6 +172,7 @@ def install(home: Path, mcp_bin: Path, dry_run: bool) -> int:
         "mcp_insert_at": insert_at,
         "mcp_snippet": snippet,
         "rule_path": str(loc["rule"]),
+        "bridge_sha256": sha256_bytes(bridge),
     }
     loc["manifest"].write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return 0
@@ -182,6 +191,9 @@ def uninstall(home: Path, dry_run: bool) -> int:
     if dry_run:
         print("dry-run: no files written")
         return 0
+    bridge_sha = manifest.get("bridge_sha256")
+    if bridge_sha and (loc["bridge"].is_symlink() or not loc["bridge"].is_file() or sha256_bytes(loc["bridge"].read_bytes()) != bridge_sha):
+        raise SystemExit("Owned MCP bridge has changed; refusing to uninstall")
     if loc["agents"].is_file():
         data = loc["agents"].read_bytes()
         prefix_len = int(manifest["agents_prefix_len"])
@@ -211,6 +223,8 @@ def uninstall(home: Path, dry_run: bool) -> int:
     rules_dir = rule.parent
     if rules_dir.is_dir() and not any(rules_dir.iterdir()):
         rules_dir.rmdir()
+    if bridge_sha:
+        loc["bridge"].unlink()
     loc["manifest"].unlink()
     return 0
 
@@ -226,6 +240,9 @@ def main() -> int:
     mcp_bin = Path(args.mcp_bin).expanduser().resolve() if args.mcp_bin else default_mcp_bin()
     if args.uninstall:
         return uninstall(home, args.dry_run)
+    sys.path.insert(0, str(plugin_root() / "server"))
+    from cf10_terminal_setup import interactive_setup
+    interactive_setup(home, disabled=args.dry_run or bool(args.mcp_bin))
     return install(home, mcp_bin, args.dry_run)
 
 

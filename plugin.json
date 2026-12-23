@@ -1,6 +1,6 @@
 {
   "name": "coreforge-cf10",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "User-selected Grok routing for local CoreForge 10. Plain text only. Default MCP is the 2-tool cf10-agent. cf10-mcp is the fallback only. The launcher exports CF10_CANONICAL_BIN so a resident process can hot-reload the installed engine. The sealed binary is installed separately and is not part of this package.",
   "author": {
     "name": "Accurate Ventures LLC",

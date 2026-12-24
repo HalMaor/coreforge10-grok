@@ -1,4 +1,4 @@
-# CoreForge 10 for xAI Grok (`v0.5.3`)
+# CoreForge 10 for xAI Grok (`v0.5.4`)
 
 ## Get your first result
 
@@ -16,7 +16,7 @@ The free connector needs the CoreForge 10 engine on the computer that runs the j
 
 After a successful install, use the setup window if it opened. Otherwise run `"$HOME/.local/bin/cf10" ui` on a desktop. For a new trial over SSH, run `"$HOME/.local/bin/cf10" trial` in your own interactive terminal. Already licensed? Skip the trial. [Recover access](https://coreforge10.com/account/) if needed. Never put a key in an assistant message.
 
-**Windows 10/11 x64** — Install [CoreForge 10 from Microsoft Store](https://apps.microsoft.com/detail/9N8HXPTDFX46) or run `winget install 9N8HXPTDFX46 --source msstore`. When installation finishes, open a new terminal and run `cf10 ui`. If the command is missing, check the Windows App execution aliases setting for `cf10.exe`. Use the available trial or existing license option in the local app.
+**Windows 10/11 x64** — Install [CoreForge 10 from Microsoft Store](https://apps.microsoft.com/detail/9N8HXPTDFX46) or run `winget install 9N8HXPTDFX46 --source msstore`. Open **CoreForge 10** from Start, or run `cf10 ui` in a new local terminal. If the command is missing, check **App execution aliases** for `cf10.exe` before reinstalling. In Card 2, **Get 14-Day Trial Key** opens the website. Complete the form yourself. Return to Card 2, use your key privately and select **Activate Key**. Keep the screen private because the Store build may show the key while you type. Already have access? Use [account recovery](https://coreforge10.com/account/) if needed. Return to your editor and refresh status.
 
 **Check real work** — After the status tool confirms access, try this on synthetic data in a fresh temporary folder.
 
@@ -28,7 +28,7 @@ The local onboarding bridge uses Node.js 18 or later.
 
 Plain-text Grok plugin for local CoreForge 10. The user picks this plugin. It does not auto-detect a model and it does not ship a sub-model stereotype.
 
-Engine requirement: CF-10 >= 3.1.0. Plugin v0.5.3. The local bridge uses `cf10-agent` (2 tools) when it is installed. `cf10-mcp` is the fallback only, when `cf10-agent` is missing. The launcher exports `CF10_CANONICAL_BIN` so a resident process hot-reloads the installed engine on the next tool call. Tag: `CF10_AGENT_CLIENT=grok-xai`.
+Engine requirement: CF-10 >= 3.1.0. Plugin v0.5.4. The local bridge uses `cf10-agent` (2 tools) when it is installed. `cf10-mcp` is the fallback only, when `cf10-agent` is missing. The launcher exports `CF10_CANONICAL_BIN` so a resident process hot-reloads the installed engine on the next tool call. Tag: `CF10_AGENT_CLIENT=grok-xai`.
 
 ## Alignment
 

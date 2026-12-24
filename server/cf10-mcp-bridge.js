@@ -9,7 +9,7 @@ const { spawn, spawnSync } = require('node:child_process');
 
 const HUB = 'https://codeforge-cf10-hub.albatross-weather-storm-catalog.workers.dev';
 const PROTOCOL = '2024-11-05';
-const VERSION = '0.5.3';
+const VERSION = '0.5.4';
 const ONBOARDING_VERSION = VERSION + '-onboarding';
 const MAX_FRAME = 16 * 1024 * 1024;
 const ONBOARDING_INSTRUCTIONS =
@@ -221,7 +221,7 @@ function nativeResult(name, result) {
         ? 'Finish setup on the engine computer. Use the local console for an existing key or an interactive terminal for a new trial. Never send a key in chat.'
         : 'Review the license on the engine computer. Check existing access before considering a new trial.';
     const activeWindow = setup?.opened === true || (setup?.reason === 'cooldown' && !!setup?.url);
-    if (missing && process.platform === 'win32') body.next_action = 'On Windows run cf10 ui, choose Get 14-Day Trial Key or enter an existing key locally, then check status again. Never send a key in chat.';
+    if (missing && process.platform === 'win32') body.next_action = 'Open CoreForge 10 from Start or run cf10 ui in a fresh terminal. Card 2 opens the trial website. Review the terms yourself. Return to Card 2, activate privately and refresh status. For existing access use https://coreforge10.com/account/. Never share a key or code in chat.';
     if (activeWindow) body.next_action = 'Finish setup in the window already opened, then check status again.';
     if (missing && !activeWindow) body.trial_command = process.platform === 'win32' ? 'cf10 ui' : '"$HOME/.local/bin/cf10" trial';
     if (!activeWindow) body.console_command = process.platform === 'win32' ? 'cf10 ui' : '"$HOME/.local/bin/cf10" ui';

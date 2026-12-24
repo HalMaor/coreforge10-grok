@@ -1,4 +1,4 @@
-# CoreForge 10 — Companion Engine & Agent Workload Guide (`v0.5.3`)
+# CoreForge 10 — Companion Engine & Agent Workload Guide (`v0.5.4`)
 
 > **What this repository / plugin is:** This MIT-licensed package is the lightweight, zero-network local **MCP connector and editor bridge** for **CoreForge 10 (`cf10`)**. It contains no proprietary binaries and performs **zero automatic downloads** on startup.
 >
@@ -33,9 +33,9 @@ Run in an interactive terminal (human approval & EULA assent required):
 - **Windows 10 / 11 (`x64`):**
   ```powershell
   winget install 9N8HXPTDFX46 --source msstore
-  if ($LASTEXITCODE -eq 0) { cf10 ui }
-  # Choose Get 14-Day Trial Key or enter an existing key locally. Recheck status.
   ```
+  Open **CoreForge 10** from Start, or run `cf10 ui` in a new local terminal. If the command is missing, check **App execution aliases** for `cf10.exe` before reinstalling. In Card 2, **Get 14-Day Trial Key** opens the website. Complete the form yourself. Return to Card 2, use your key privately and select **Activate Key**. Keep the screen private because the Store build may show the key while you type. Already have access? Use [account recovery](https://coreforge10.com/account/) if needed. Return to your editor and refresh status.
+  If status gives no license reason, use verbose status once if supported. Do not infer that the user needs a new trial.
 - **Headless / SSH Terminal Trial Activation (Mac or Linux only):**
   ```sh
   ~/.local/bin/cf10 trial

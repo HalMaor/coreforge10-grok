@@ -19,11 +19,32 @@ def interactive_setup(home, *, disabled=False):
         return
     windows = os.name == "nt"
 
-    def cli():
+    def cli(*, store_only=False):
         name = "cf10.exe" if windows else "cf10"
+        if windows:
+            local_data = Path(os.getenv("LOCALAPPDATA") or Path(home) / "AppData" / "Local")
+            if not local_data.is_absolute():
+                local_data = Path(home) / "AppData" / "Local"
+            store = local_data / "Microsoft" / "WindowsApps"
+            # AppExecLink can be enumerable even when is_file() fails and PATH is stale.
+            try:
+                if any(entry.lower() == name for entry in os.listdir(store)):
+                    return str(store / name)
+            except OSError:
+                pass
+            if store_only:
+                return None
         local = Path(home) / ".local" / "bin" / name
-        direct = Path(os.getenv("LOCALAPPDATA", "")) / "Programs" / "CoreForge10" / name
-        return str(local) if local.is_file() else shutil.which(name) or (str(direct) if windows and direct.is_file() else None)
+        if local.is_file():
+            return str(local)
+        found = shutil.which(name)
+        if found and (not windows or Path(found).is_absolute()):
+            return found
+        if windows:
+            direct = local_data / "Programs" / "CoreForge10" / name
+            if direct.is_file():
+                return str(direct)
+        return None
 
     def confirmed(question):
         try:
@@ -32,7 +53,8 @@ def interactive_setup(home, *, disabled=False):
             return False
 
     try:
-        if not cli():
+        engine = cli()
+        if not engine:
             if not confirmed(f"Install the official CoreForge 10 engine on {platform.node()} ({sys.platform} {platform.machine()})?"):
                 print("Only the connector is installed. Resume setup from its status tool.")
                 return
@@ -45,9 +67,13 @@ def interactive_setup(home, *, disabled=False):
                     if not script.stat().st_size:
                         raise ValueError("empty installer")
                     subprocess.run(["sh", str(script)], env={**os.environ, "CF10_NO_AUTO_UI": "1"}, check=True)
-        engine = cli()
-        if not engine:
-            raise ValueError("engine unavailable")
+            engine = cli(store_only=windows)
+            if not engine:
+                if windows:
+                    print("Check cf10.exe in App execution aliases, then reopen the terminal and retry setup.", file=sys.stderr)
+                    return
+                raise ValueError("engine unavailable")
+
         def check(*args):
             run = subprocess.run([engine, *args], capture_output=True, timeout=30)
             response = json.loads((run.stdout if run.returncode == 0 else run.stderr.strip() or run.stdout))
@@ -68,21 +94,27 @@ def interactive_setup(home, *, disabled=False):
                     or (step.get("reason") == "cooldown" and step.get("url"))):
                 print("Check the existing setup window and recheck your license before continuing.")
                 return
-            print("Only a human may accept terms. Never send a key in chat. Existing key? Use cf10 ui or https://coreforge10.com/account/.")
+            print("Only a human may accept terms. Never send a key in chat. Recover access at https://coreforge10.com/account/.")
             if windows:
-                print("Use Get 14-Day Trial Key in the local console, or enter an existing key there. Then recheck status.")
-                if confirmed("Open the CoreForge 10 console?"):
-                    subprocess.run([engine, "ui"], check=True)
-                return
-            if not confirmed("Start a new interactive 14-day trial here?"):
-                print("Activation pending. Resume with cf10 ui on this computer.")
-                return
-            subprocess.run([engine, "trial"], check=False)
+                print("In Card 2, Get 14-Day Trial Key opens the website. Return with your key or use an existing one. "
+                      "Enter it privately in Card 2, select Activate Key, then recheck connector status.")
+                if not confirmed("Open the CoreForge 10 console?"):
+                    print("Activation pending. Open CoreForge 10 from Start to resume.")
+                    return
+                subprocess.run([engine, "ui"], check=True)
+            else:
+                print("Existing key? Use cf10 ui.")
+                if not confirmed("Start a new interactive 14-day trial here?"):
+                    print("Activation pending. Resume with cf10 ui on this computer.")
+                    return
+                subprocess.run([engine, "trial"], check=False)
             code, lease = check("license-status")
         if (code or lease.get("valid") is not True or lease.get("license_valid", True) is not True
                 or lease.get("ok", True) is not True or "code" in lease):
-            print("License not confirmed. Review cf10 license-status locally before continuing. Recovery at https://coreforge10.com/account/.", file=sys.stderr)
+            review = "Open CoreForge 10 from Start to review access." if windows else "Review cf10 license-status locally before continuing."
+            print(f"License not confirmed. {review} Recovery at https://coreforge10.com/account/.", file=sys.stderr)
             return
         print("Signed engine and license verified here. Run a sample through your connector to verify the first result.")
     except (OSError, ValueError, subprocess.SubprocessError):
-        print("Engine setup could not be verified. Check the connector status on this computer to resume.", file=sys.stderr)
+        hint = " Check cf10.exe in App execution aliases and the Microsoft Store installation." if windows else ""
+        print(f"Engine setup could not be verified.{hint} Check the connector status on this computer to resume.", file=sys.stderr)

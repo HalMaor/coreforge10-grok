@@ -1,4 +1,4 @@
-# CoreForge 10 for xAI Grok (`v0.5.2`)
+# CoreForge 10 for xAI Grok (`v0.5.3`)
 
 ## Get your first result
 
@@ -28,7 +28,7 @@ The local onboarding bridge uses Node.js 18 or later.
 
 Plain-text Grok plugin for local CoreForge 10. The user picks this plugin. It does not auto-detect a model and it does not ship a sub-model stereotype.
 
-Engine requirement: CF-10 >= 3.1.0. Plugin v0.5.2. The local bridge uses `cf10-agent` (2 tools) when it is installed. `cf10-mcp` is the fallback only, when `cf10-agent` is missing. The launcher exports `CF10_CANONICAL_BIN` so a resident process hot-reloads the installed engine on the next tool call. Tag: `CF10_AGENT_CLIENT=grok-xai`.
+Engine requirement: CF-10 >= 3.1.0. Plugin v0.5.3. The local bridge uses `cf10-agent` (2 tools) when it is installed. `cf10-mcp` is the fallback only, when `cf10-agent` is missing. The launcher exports `CF10_CANONICAL_BIN` so a resident process hot-reloads the installed engine on the next tool call. Tag: `CF10_AGENT_CLIENT=grok-xai`.
 
 ## Alignment
 

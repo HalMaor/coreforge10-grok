@@ -69,8 +69,13 @@ def interactive_setup(home, *, disabled=False):
                 print("Check the existing setup window and recheck your license before continuing.")
                 return
             print("Only a human may accept terms. Never send a key in chat. Existing key? Use cf10 ui or https://coreforge10.com/account/.")
+            if windows:
+                print("Use Get 14-Day Trial Key in the local console, or enter an existing key there. Then recheck status.")
+                if confirmed("Open the CoreForge 10 console?"):
+                    subprocess.run([engine, "ui"], check=True)
+                return
             if not confirmed("Start a new interactive 14-day trial here?"):
-                print("Activation pending. Resume with cf10 ui or cf10 trial on this computer.")
+                print("Activation pending. Resume with cf10 ui on this computer.")
                 return
             subprocess.run([engine, "trial"], check=False)
             code, lease = check("license-status")

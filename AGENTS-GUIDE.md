@@ -1,4 +1,4 @@
-# CoreForge 10 — Companion Engine & Agent Workload Guide (`v0.5.2`)
+# CoreForge 10 — Companion Engine & Agent Workload Guide (`v0.5.3`)
 
 > **What this repository / plugin is:** This MIT-licensed package is the lightweight, zero-network local **MCP connector and editor bridge** for **CoreForge 10 (`cf10`)**. It contains no proprietary binaries and performs **zero automatic downloads** on startup.
 >
@@ -34,8 +34,9 @@ Run in an interactive terminal (human approval & EULA assent required):
   ```powershell
   winget install 9N8HXPTDFX46 --source msstore
   if ($LASTEXITCODE -eq 0) { cf10 ui }
+  # Choose Get 14-Day Trial Key or enter an existing key locally. Recheck status.
   ```
-- **Headless / SSH Terminal Trial Activation:**
+- **Headless / SSH Terminal Trial Activation (Mac or Linux only):**
   ```sh
   ~/.local/bin/cf10 trial
   ```

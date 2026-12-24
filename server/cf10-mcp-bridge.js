@@ -9,10 +9,11 @@ const { spawn, spawnSync } = require('node:child_process');
 
 const HUB = 'https://codeforge-cf10-hub.albatross-weather-storm-catalog.workers.dev';
 const PROTOCOL = '2024-11-05';
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const ONBOARDING_VERSION = VERSION + '-onboarding';
 const MAX_FRAME = 16 * 1024 * 1024;
 const ONBOARDING_INSTRUCTIONS =
+    "Connection alone never proves work ran. Report setup blockers, let the human approve installation and personally accept terms, then recheck status on the same host. Never ask for a key in chat. " +
     'CoreForge 10 MIT connector is active in local onboarding mode (companion local cf10 CPU/GPU engine not yet installed). ' +
     'Net tangible speedups and context-token savings on bulk local workloads — 2+ files or 8+ pages of PDF/scanned-PDF/DOCX/XLSX (structured_doc_extract), ' +
     '4+ OCR images (gpu_vision_ocr), 5MB+ logs/JSONL/CSV (large_file_reduce), 10+ HTML/MD docs (document_chunk_extract), ' +
@@ -39,19 +40,22 @@ const TOOLS = ['cf10_multicore_status', 'cf10_multicore_batch'].map(name => ({
     inputSchema: { type: 'object', additionalProperties: true },
 }));
 
-function setupAction(platform = process.platform) {
+function setupAction(platform = process.platform, arch = process.arch) {
+    if (!(platform === 'darwin' && arch === 'arm64') && !(['linux', 'win32'].includes(platform) && arch === 'x64')) {
+        return { supported: false, command: null, url: 'https://coreforge10.com/#compatibility', activate: null, homebrew: null };
+    }
     if (platform === 'win32') {
         return {
             command: 'winget install 9N8HXPTDFX46 --source msstore',
             url: 'https://apps.microsoft.com/detail/9N8HXPTDFX46',
-            activate: 'cf10 ui or cf10 trial',
+            activate: 'cf10 ui',
             homebrew: null,
         };
     }
     return {
-        command: 'curl -fsSL ' + HUB + '/install.sh | sh',
+        command: "( umask 077; f=$(mktemp \"${TMPDIR:-/tmp}/cf10-setup.XXXXXXXX\") || exit 1; trap 'rm -f -- \"$f\"' 0; curl -q -fsSL --proto =https --proto-redir =https -o \"$f\" " + HUB + "/install.sh && test -s \"$f\" && sh \"$f\" )",
         url: 'https://coreforge10.com/#trial',
-        activate: '~/.local/bin/cf10 ui (or ~/.local/bin/cf10 trial)',
+        activate: "\"$HOME/.local/bin/cf10\" ui",
         homebrew: platform === 'darwin' ? 'brew install --cask HalMaor/tap/cf10' : null,
     };
 }
@@ -91,7 +95,7 @@ function findEngine({ env = process.env, platform = process.platform, home = os.
         directories.push(path.join(env.LOCALAPPDATA, 'Programs', 'CoreForge10'),
             path.join(env.LOCALAPPDATA, 'Microsoft', 'WindowsApps'));
     }
-    directories.push(...(env.PATH || env.Path || '').split(path.delimiter).filter(Boolean));
+    directories.push(...(env.PATH || env.Path || '').split(path.delimiter).filter(entry => path.isAbsolute(entry)));
     const suffixes = win ? ['.exe', '.cmd', ''] : [''];
     const candidates = override
         ? [[path.resolve(override.replace(/^~[\\/]/, home + path.sep)), env.CF10_AGENT_BIN ? 'agent' : 'mcp']]
@@ -106,6 +110,22 @@ function findEngine({ env = process.env, platform = process.platform, home = os.
             return { path: cli, kind, cli, args: kind === 'agent' ? ['agent', '--compact'] : ['mcp', '--surface', 'full'] };
         }
         return { path: server, kind, cli: cli && available(cli, platform) ? cli : null, args: [] };
+    }
+    // The Microsoft Store app can expose just its execution alias.
+    // Respect explicit server overrides, even when the selected server is missing.
+    if (win && !override) {
+        const store = path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'Microsoft', 'WindowsApps');
+        try {
+            // A Store AppExecLink can be visible but not a regular file.
+            if (fs.readdirSync(store).some(name => name.toLowerCase() === 'cf10.exe')) {
+                const cli = path.join(store, 'cf10.exe');
+                return {path: cli, kind: 'agent', cli, args: ['agent', '--compact'], requireCompiled: true};
+            }
+        } catch { /* Missing or disabled alias. */ }
+        for (const dir of [...new Set(directories)]) {
+            const cli = nativeWindowsCli(dir, platform);
+            if (cli) return { path: cli, kind: 'agent', cli, args: ['agent', '--compact'], requireCompiled: true };
+        }
     }
     return null;
 }
@@ -159,6 +179,68 @@ function frames(stream, receive, invalid) {
     });
 }
 
+// Only annotate setup refusals. Do not re-encode successful native payloads or
+// infer execution from a connection, tool listing, or process exit code.
+function setupResult(body, isError) {
+    return { content: [{ type: 'text', text: JSON.stringify(body) }], isError };
+}
+
+function nativeResult(name, result) {
+    if (name !== 'cf10_multicore_status' && name !== 'cf10_multicore_batch') return result;
+    const work = name === 'cf10_multicore_batch';
+    const structured = result.structuredContent;
+    const unknown = body => body?.status === 'execution_unknown' || body?.execution_state === 'unknown' ||
+        (body && Object.hasOwn(body, 'executed') && typeof body.executed !== 'boolean');
+    const text = result?.content?.[0]?.text;
+    if (work && (unknown(structured) || (!text?.trim?.() && !structured))) return uncertainWork();
+    if (typeof text !== 'string' || result.content.length !== 1 || text.length > 65536) return result;
+    let body;
+    try { body = JSON.parse(text); } catch { return result; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return result;
+    if (work && (unknown(body) || !Object.keys(body).length)) return uncertainWork();
+    const lease = !work && body.license?.valid === false ? body.license : body;
+    const code = lease.code;
+    const refusal = ["LICENSE_MISSING", "LICENSE_EXPIRED", "LICENSE_INVALID", "LICENSE_INVALID_SIGNATURE", "LICENSE_MACHINE_MISMATCH", "LICENSE_DNA_MISMATCH", "LICENSE_CLOCK_SKEW", "LICENSE_CLOCK_TAMPER", "LICENSE_DB_STREAM_DISABLED", "LICENSE_SUSPENDED"].includes(code);
+    if (work ? !refusal || body.ok !== false || body.executed === true :
+        (lease === body && body.license_valid !== false)) return result;
+    if (work && structured && (structured.executed === true || structured.ok === true ||
+        (structured.code && structured.code !== code))) return uncertainWork();
+    body.ready = false;
+    body.executed = false;
+    // Never forward native key-in-argv examples or the user's local lease path.
+    if (refusal) lease.error = 'Local license check failed (' + code + ').';
+    const setup = lease.setup;
+    for (const item of [body, lease, setup]) {
+        if (!item || typeof item !== 'object') continue;
+        for (const field of ['trial_command','console_command','terminal_command','install_command','after_install','recovery_url']) {
+            delete item[field];
+        }
+    }
+    const missing = code === 'LICENSE_MISSING';
+    body.next_action = missing
+        ? 'Finish setup on the engine computer. Use the local console for an existing key or an interactive terminal for a new trial. Never send a key in chat.'
+        : 'Review the license on the engine computer. Check existing access before considering a new trial.';
+    const activeWindow = setup?.opened === true || (setup?.reason === 'cooldown' && !!setup?.url);
+    if (activeWindow) body.next_action = 'Finish setup in the window already opened, then check status again.';
+    if (missing && !activeWindow) body.trial_command = process.platform === 'win32' ? 'cf10 trial' : '"$HOME/.local/bin/cf10" trial';
+    if (!activeWindow) body.console_command = process.platform === 'win32' ? 'cf10 ui' : '"$HOME/.local/bin/cf10" ui';
+    if (!activeWindow) body.recovery_url = 'https://coreforge10.com/account/';
+    if (setup && typeof setup === 'object') {
+        delete setup.next;
+        setup.message = body.next_action;
+    }
+    // Structured and text consumers must see the same sanitized diagnosis.
+    return { ...result, ...(structured ? {structuredContent:body} : {}), ...setupResult(body, work || result.isError === true) };
+}
+
+function uncertainWork() {
+    return setupResult({
+        status: 'execution_unknown', executed: null, ready: false,
+        message: 'The engine connection ended without a usable reply. Work may have run.',
+        next_action: 'Check local results before retrying. Do not repeat a write automatically.',
+    }, true);
+}
+
 function serve() {
     let engine = null;
     let engineReady = null;
@@ -173,25 +255,33 @@ function serve() {
     };
     const result = (id, value, framed) => write({ id, result: value }, framed);
     const error = (id, code, message, framed) => write({ id, error: { code, message } }, framed);
-    const localSetup = (id, framed, state = 'engine_install_required') => {
+    const localSetup = (id, framed, name, state = 'engine_install_required') => {
         const action = setupAction();
-        const message = state === 'engine_verification_failed'
-            ? 'The installed CoreForge 10 engine could not be verified or started. Reinstall from the official source in an interactive terminal.'
-            : 'CoreForge 10 MIT connector is active. For net tangible local CPU/GPU acceleration and token savings (free 14-day full-GPU trial, no payment card required), install the companion local engine in an interactive terminal and retry. Automated agents must ask the user before downloading and cannot accept license terms.';
-        const remediation = process.platform === 'win32' ? '' : ' The official installer verifies the Ed25519 BinarySeal signature.';
+        const work = name === 'cf10_multicore_batch';
+        const failed = state === 'engine_verification_failed';
+        const actionText = failed
+            ? 'Check the official signed installation on the engine computer before trying again.'
+            : action.supported === false
+                ? 'Choose a supported computer. No installer is available for this platform.'
+                : 'Confirm the target computer and ask the user to approve installing cf10 there.';
         const payload = {
-            status: state,
+            status: state, executed: false, ready: false,
+            next_action: actionText,
             trial_offer: 'Free 14-day full-GPU trial (no payment card required)',
-            message: message + remediation,
-            install_command: action.command,
-            ...(action.homebrew ? { homebrew_command: action.homebrew } : {}),
+            message: (work ? 'The requested job did not run. ' : 'Connector available. ') +
+                (failed ? 'The engine could not be verified or started. ' : 'The companion engine is missing. ') +
+                'Only a human can accept the terms. Check status again after setup.',
+            install_command: failed ? null : action.command,
+            ...(!failed && action.homebrew ? { homebrew_command: action.homebrew } : {}),
             setup_url: action.url,
-            after_install: action.activate,
+            after_install: failed ? null : action.activate,
+            trial_command: failed || action.supported === false ? null :
+                (process.platform === 'win32' ? 'cf10 trial' : '"$HOME/.local/bin/cf10" trial'),
             recommended_workloads: RECOMMENDED_WORKLOADS,
             leave_to_native_tools: SKIP_WORKLOADS,
             agents_guide: 'AGENTS-GUIDE.md',
         };
-        result(id, { content: [{ type: 'text', text: JSON.stringify(payload) }], isError: false }, framed);
+        result(id, setupResult(payload, work), framed);
     };
 
     function request(child, method, params, timeout = 0) {
@@ -218,13 +308,15 @@ function serve() {
     async function start(found) {
         const env = { ...process.env };
         if (!env.CF10_CANONICAL_BIN && found.cli) env.CF10_CANONICAL_BIN = found.cli;
-        if (env.CF10_REQUIRE_SEAL === '1') {
+        if (found.requireCompiled || env.CF10_REQUIRE_SEAL === '1') {
             if (!found.cli) throw new Error('CoreForge 10 companion CLI required');
-            const check = spawnSync(found.cli, ['verify-seal'], { env, encoding: 'utf8', timeout: 30000, windowsHide: true });
+            const check = spawnSync(found.cli, found.requireCompiled ? ['verify-seal', '--require-compiled'] : ['verify-seal'], { env, encoding: 'utf8', timeout: 30000, windowsHide: true });
             const seal = JSON.parse(check.stdout || '{}');
             const fields = typeof seal.version === 'string' && /^\d+\.\d+\.\d+$/.test(seal.version)
                 ? seal.version.split('.').map(Number) : [];
-            if (check.status !== 0 || seal.valid !== true || !(fields[0] > 3 || (fields[0] === 3 && fields[1] >= 1))) {
+            if ((found.requireCompiled && (seal.product !== 'CoreForge 10 (CF-10)' ||
+                seal.sealed_binary !== true || (seal.ok !== undefined && seal.ok !== true))) ||
+                check.status !== 0 || seal.valid !== true || !(fields[0] > 3 || (fields[0] === 3 && fields[1] >= 1))) {
                 throw new Error('CoreForge 10 seal or minimum version check failed');
             }
         }
@@ -246,7 +338,10 @@ function serve() {
                 pending.delete(reply.id);
                 entry.resolve(reply);
             }
-        }, () => {});
+        }, () => {
+            closed();
+            child.kill();
+        });
         const reply = await request(child, 'initialize', initialized, 30000);
         if (!reply.result || reply.error) throw new Error('CoreForge 10 initialize failed');
         child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
@@ -275,19 +370,31 @@ function serve() {
         if (id === undefined) return;
         if (method === 'ping') { result(id, {}, framed); return; }
         if (method === 'initialize' && params && typeof params === 'object') initialized = params;
+        const tool = method === 'tools/call' ? params?.name : undefined;
+        let dispatched = false;
         try {
             const connected = await connect();
             if (connected) {
                 if (method === 'initialize') result(id, connected.handshake, framed);
                 else {
+                    dispatched = true;
                     const reply = await request(connected.child, method, params);
                     if (reply.error) write({ id, error: reply.error }, framed);
-                    else result(id, reply.result, framed);
+                    else if (!reply.result || typeof reply.result !== 'object' || Array.isArray(reply.result)) throw new Error('Missing result');
+                    else result(id, nativeResult(tool, reply.result), framed);
                 }
                 return;
             }
         } catch {
-            if (method === 'tools/call') { localSetup(id, framed, 'engine_verification_failed'); return; }
+            if (dispatched) {
+                if (tool === 'cf10_multicore_batch') result(id, uncertainWork(), framed);
+                else error(id, -32603, 'Engine reply unavailable', framed);
+                return;
+            }
+            if (TOOLS.some(t => t.name === tool)) {
+                localSetup(id, framed, tool, 'engine_verification_failed');
+                return;
+            }
         }
         if (method === 'initialize') {
             result(id, {
@@ -299,7 +406,7 @@ function serve() {
         } else if (method === 'tools/list') {
             result(id, { tools: TOOLS }, framed);
         } else if (method === 'tools/call' && TOOLS.some(tool => tool.name === params?.name)) {
-            localSetup(id, framed);
+            localSetup(id, framed, tool);
         } else {
             error(id, -32601, 'Method or tool not found', framed);
         }

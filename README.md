@@ -1,4 +1,4 @@
-# CoreForge 10 for xAI Grok (`v0.5.4`)
+# CoreForge 10 for xAI Grok (`v0.5.5`)
 
 ## Get your first result
 
@@ -26,9 +26,9 @@ Only count a verified output from the requested tool. If a reply is lost, inspec
 
 The local onboarding bridge uses Node.js 18 or later.
 
-Plain-text Grok plugin for local CoreForge 10. The user picks this plugin. It does not auto-detect a model and it does not ship a sub-model stereotype.
+Plain-text Grok plugin for local CoreForge 10. This package is the Grok connector only. It is not the Claude, Cursor, OpenAI, or Gemini plugin. The user picks this plugin. It does not auto-detect a model and it does not ship a sub-model stereotype.
 
-Engine requirement: CF-10 >= 3.1.0. Plugin v0.5.4. The local bridge uses `cf10-agent` (2 tools) when it is installed. `cf10-mcp` is the fallback only, when `cf10-agent` is missing. The launcher exports `CF10_CANONICAL_BIN` so a resident process hot-reloads the installed engine on the next tool call. Tag: `CF10_AGENT_CLIENT=grok-xai`.
+Engine requirement: CF-10 >= 3.1.0. Plugin v0.5.5. The local bridge uses `cf10-agent` (2 tools) when it is installed. `cf10-mcp` is the fallback only, when `cf10-agent` is missing. The launcher exports `CF10_CANONICAL_BIN` so a resident process hot-reloads the installed engine on the next tool call. Tag: `CF10_AGENT_CLIENT=grok-xai`. The always-on rule stays short. Ordinary CSV and log totals stay on native tools. Scanned PDFs, 6+ Office/HTML files, 4+ text images, and nested logs of 128KB or more go to the engine.
 
 ## Alignment
 
@@ -53,9 +53,9 @@ The MCP manifests start the local Node.js bridge. It uses the agent surface when
 
 ## Routing
 
-- Stay direct for 1-5 text edits, git history, one log line, a config read, test output, a csv total, a known symbol (`rg -n`, then a short line window), and an existing efficient script.
-- Offload 6 or more PDFs, scanned PDFs, docx, xlsx, or saved HTML pages. Under 6, `force_batch` only when the host cannot read the file. Write `text_output_path` or a sink and read that handoff, not the source.
-- A large or nested JSON/CSV log uses `large_file_reduce`. Trust the GRP line.
+- Stay direct for 1-5 text edits, git history, one log line, a config read, test output, an ordinary csv or log total, a known symbol (`rg -n`, then a short line window), and an existing efficient script.
+- Offload scanned or mixed PDFs, and 6 or more PDF, DOCX, XLSX, or saved HTML pages. Under 6, `force_batch` only when the host cannot read the file. Write `text_output_path` or a sink and read that handoff, not the source.
+- A nested JSON/CSV/log of 128KB or more uses `large_file_reduce`. Check counts, groups, and `partial`. Ordinary totals stay on a local script.
 - At 4 or more text images, call `gpu_vision_ocr` with `text_output_path`. An unsupported host or a failed panel stays an explicit status. A picture with no text stays direct.
 - Status, benchmarks, grade, and the benchmark report only if the user asks.
 - `routing_skip_recommended`, or a `SKIP` line, means the engine did not run and wrote nothing. Read text files directly. Other `force_batch` calls only if the user asks.

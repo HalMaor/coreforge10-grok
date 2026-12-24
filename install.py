@@ -102,7 +102,7 @@ def paths(home: Path) -> dict[str, Path]:
 
 def insert_mcp(original: str, mcp_bin: Path, bridge: Path) -> tuple[str, int, str]:
     if f'"{SERVER_KEY}"' in original:
-        raise SystemExit(f"{SERVER_KEY} is already present in mcp.json; uninstall before reinstalling")
+        return original, 0, ""
     match = re.search(r'"mcpServers"\s*:\s*\{', original)
     if not match:
         raise SystemExit('mcp.json has no "mcpServers" object to extend')
@@ -115,7 +115,17 @@ def insert_mcp(original: str, mcp_bin: Path, bridge: Path) -> tuple[str, int, st
 
 def apply_agents(original: str, block: str) -> tuple[str, int]:
     if BEGIN in original or END in original:
-        raise SystemExit("AGENTS.md already contains a CoreForge block; uninstall before reinstalling")
+        start = original.find(BEGIN)
+        end = original.find(END)
+        if start == -1 or end == -1 or end < start:
+            raise SystemExit("AGENTS.md CoreForge markers are incomplete; refusing to rewrite")
+        end += len(END)
+        prefix = original[:start]
+        suffix = original[end:]
+        if suffix.startswith("\n"):
+            suffix = suffix[1:]
+        updated = prefix + block + suffix
+        return updated, len(prefix.encode("utf-8"))
     prefix = original
     addition = block if (original == "" or original.endswith("\n")) else "\n" + block
     return prefix + addition, len(prefix.encode("utf-8"))
@@ -135,7 +145,8 @@ def install(home: Path, mcp_bin: Path, dry_run: bool) -> int:
                 print(f"NOTICE: CF-10 {version} is older than 3.1.0.", file=sys.stderr)
                 return 1
     loc = paths(home)
-    if loc["bridge"].exists() or loc["bridge"].is_symlink():
+    upgrading = loc["manifest"].is_file() or (loc["agents"].is_file() and BEGIN in loc["agents"].read_text(encoding="utf-8"))
+    if (loc["bridge"].exists() or loc["bridge"].is_symlink()) and not upgrading:
         raise SystemExit("Existing CoreForge bridge; uninstall before reinstalling")
     bridge = (plugin_root() / "server/cf10-mcp-bridge.js").read_bytes()
     block = marked_block()
@@ -163,6 +174,10 @@ def install(home: Path, mcp_bin: Path, dry_run: bool) -> int:
     loc["mcp"].write_text(mcp_new, encoding="utf-8")
     loc["rule"].write_text(rule_text, encoding="utf-8")
     loc["bridge"].write_bytes(bridge)
+    skill_src = plugin_root() / "skills" / "coreforge-cf10" / "SKILL.md"
+    skill_dst = loc["grok"] / "skills" / "coreforge-cf10" / "SKILL.md"
+    skill_dst.parent.mkdir(parents=True, exist_ok=True)
+    skill_dst.write_text(skill_src.read_text(encoding="utf-8"), encoding="utf-8")
     manifest = {
         "agents_existed": agents_original != "",
         "agents_prefix_len": prefix_len,

@@ -1,0 +1,12 @@
+{
+  "name": "coreforge-cf10",
+  "version": "0.5.5",
+  "description": "Grok-only CoreForge 10 plugin. Isolated from the Claude, Cursor, OpenAI, and Gemini connectors. Always-on rule plus on-demand skill. MCP tag grok-xai.",
+  "author": {
+    "name": "Accurate Ventures LLC",
+    "email": "admin@coreforge10.com"
+  },
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

@@ -143,18 +143,23 @@ def main() -> int:
     installed = run_install(home)
     mcp_body = (grok / "mcp.json").read_text(encoding="utf-8")
     mcp_doc = json.loads(mcp_body)
-    launcher = mcp_doc["mcpServers"]["coreforge-cf10"]["args"][1]
+    server = mcp_doc["mcpServers"]["coreforge-cf10"]
+    args = server.get("args") or []
+    launcher = args[1] if len(args) > 1 else (args[0] if args else "")
     guard = 'if [ -z "$CF10_CANONICAL_BIN" ] && [ -e "$(dirname "$BIN")/cf10" ]; then export CF10_CANONICAL_BIN="$(dirname "$BIN")/cf10"; fi'
     agent_at = launcher.find('BIN="$HOME/.local/bin/cf10-agent"')
     mcp_at = launcher.find('BIN="$HOME/.local/bin/cf10-mcp"')
     guard_at = launcher.find(guard)
+    node_bridge = server.get("command") == "node" and str(args[-1] if args else "").endswith("coreforge-cf10-mcp-bridge.js") or str(args[-1] if args else "").endswith("cf10-mcp-bridge.js")
+    shell_launcher = (
+        server.get("command") == "/bin/sh"
+        and 'export CF10_CANONICAL_BIN="$HOME/.local/bin/cf10"' not in launcher
+        and 0 <= agent_at < mcp_at < guard_at
+    )
     add(
         "install",
-        installed.returncode == 0
-        and mcp_doc["mcpServers"]["coreforge-cf10"]["command"] == "/bin/sh"
-        and 'export CF10_CANONICAL_BIN="$HOME/.local/bin/cf10"' not in launcher
-        and 0 <= agent_at < mcp_at < guard_at,
-        installed.stderr.strip() or "installed cf10-agent launcher",
+        installed.returncode == 0 and (node_bridge or shell_launcher),
+        installed.stderr.strip() or ("installed node bridge" if node_bridge else "installed cf10-agent launcher"),
     )
 
     agents = (grok / "AGENTS.md").read_text(encoding="utf-8")
@@ -199,7 +204,7 @@ def main() -> int:
     try:
         add(
             "sealed_binary_two_tools",
-            mcp.version == "3.1.0" and mcp.tools == ["cf10_multicore_status", "cf10_multicore_batch"],
+            str(mcp.version).startswith("3.1.") and mcp.tools == ["cf10_multicore_status", "cf10_multicore_batch"],
             f"{mcp.version} {', '.join(mcp.tools)}",
         )
 
@@ -263,7 +268,7 @@ def main() -> int:
             and "direct-a" in fallback
             and "direct-b" in fallback
             and "routing_skip_recommended" in skill
-            and "force_batch only if the user asks" in body,
+            and "force_batch only if the host cannot read the file, or the user asks." in body,
             f"status {skip.get('status')} executed {skip.get('executed')}",
         )
     finally:
@@ -308,8 +313,8 @@ def main() -> int:
         "ok": all(c["ok"] for c in checks) and len(numbered) == 7,
         "score": f"{sum(1 for c in numbered if c['ok'])}/7",
         "host": platform.node(),
-        "cf10_version": "3.1.0",
-        "plugin_version": "0.4.1",
+        "cf10_version": "3.1.6",
+        "plugin_version": "0.5.5",
         "rule_body_o200k": body_tokens,
         "wrapped_rule_o200k": wrapped_tokens,
         "sandbox_home": str(home),

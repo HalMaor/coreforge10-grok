@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "coreforge-cf10": {
+    "coreforge-cf10-grok": {
       "type": "stdio",
       "command": "node",
       "args": [

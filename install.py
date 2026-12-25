@@ -18,8 +18,9 @@ from pathlib import Path
 
 BEGIN = "<!-- BEGIN COREFORGE-CF10-INSTRUCTIONS -->"
 END = "<!-- END COREFORGE-CF10-INSTRUCTIONS -->"
-SERVER_KEY = "coreforge-cf10"
-MANIFEST_NAME = "coreforge-cf10-managed.json"
+SERVER_KEY = "coreforge-cf10-grok"
+MANIFEST_NAME = "coreforge-cf10-grok-managed.json"
+RULE_NAME = "coreforge-cf10-grok.mdc"
 
 
 def plugin_root() -> Path:
@@ -27,11 +28,11 @@ def plugin_root() -> Path:
 
 
 def rule_body() -> str:
-    text = (plugin_root() / "rules" / "coreforge-cf10.mdc").read_text(encoding="utf-8")
+    text = (plugin_root() / "rules" / RULE_NAME).read_text(encoding="utf-8")
     if text.startswith("---"):
         end = text.find("\n---", 3)
         if end == -1:
-            raise SystemExit("rules/coreforge-cf10.mdc is missing a frontmatter closer")
+            raise SystemExit(f"rules/{RULE_NAME} is missing a frontmatter closer")
         text = text[end + 4 :]
     return text.strip("\n")
 
@@ -94,9 +95,9 @@ def paths(home: Path) -> dict[str, Path]:
         "grok": grok,
         "agents": grok / "AGENTS.md",
         "mcp": grok / "mcp.json",
-        "rule": grok / "rules" / "coreforge-cf10.mdc",
+        "rule": grok / "rules" / RULE_NAME,
         "manifest": grok / MANIFEST_NAME,
-        "bridge": grok / "coreforge-cf10-mcp-bridge.js",
+        "bridge": grok / "coreforge-cf10-grok-mcp-bridge.js",
     }
 
 
@@ -106,7 +107,7 @@ def insert_mcp(original: str, mcp_bin: Path, bridge: Path) -> tuple[str, int, st
     match = re.search(r'"mcpServers"\s*:\s*\{', original)
     if not match:
         raise SystemExit('mcp.json has no "mcpServers" object to extend')
-    snippet = '\n    "coreforge-cf10": ' + json.dumps(server_entry(mcp_bin, bridge), separators=(", ", ": "))
+    snippet = '\n    "coreforge-cf10-grok": ' + json.dumps(server_entry(mcp_bin, bridge), separators=(", ", ": "))
     if not original[match.end():].lstrip().startswith("}"):
         snippet += ","
     updated = original[: match.end()] + snippet + original[match.end() :]
@@ -149,7 +150,7 @@ def install(home: Path, mcp_bin: Path, dry_run: bool) -> int:
         mcp_new = json.dumps({"mcpServers": {SERVER_KEY: server_entry(mcp_bin, loc["bridge"])}}, indent=2) + "\n"
         insert_at = 0
         snippet = ""
-    rule_text = (plugin_root() / "rules" / "coreforge-cf10.mdc").read_text(encoding="utf-8")
+    rule_text = (plugin_root() / "rules" / RULE_NAME).read_text(encoding="utf-8")
     print(f"home: {home}")
     print(f"rule: {loc['rule']}")
     print(f"agents: {loc['agents']}")

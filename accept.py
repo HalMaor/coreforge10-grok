@@ -143,18 +143,14 @@ def main() -> int:
     installed = run_install(home)
     mcp_body = (grok / "mcp.json").read_text(encoding="utf-8")
     mcp_doc = json.loads(mcp_body)
-    launcher = mcp_doc["mcpServers"]["coreforge-cf10"]["args"][1]
-    guard = 'if [ -z "$CF10_CANONICAL_BIN" ] && [ -e "$(dirname "$BIN")/cf10" ]; then export CF10_CANONICAL_BIN="$(dirname "$BIN")/cf10"; fi'
-    agent_at = launcher.find('BIN="$HOME/.local/bin/cf10-agent"')
-    mcp_at = launcher.find('BIN="$HOME/.local/bin/cf10-mcp"')
-    guard_at = launcher.find(guard)
+    server = mcp_doc["mcpServers"]["coreforge-cf10-grok"]
+    command = server["command"]
+    args = server["args"]
+    node_bridge = command == "node" and len(args) == 1 and str(args[0]).endswith("coreforge-cf10-grok-mcp-bridge.js")
     add(
         "install",
-        installed.returncode == 0
-        and mcp_doc["mcpServers"]["coreforge-cf10"]["command"] == "/bin/sh"
-        and 'export CF10_CANONICAL_BIN="$HOME/.local/bin/cf10"' not in launcher
-        and 0 <= agent_at < mcp_at < guard_at,
-        installed.stderr.strip() or "installed cf10-agent launcher",
+        installed.returncode == 0 and node_bridge and server.get("env", {}).get("CF10_AGENT_CLIENT") == "grok-xai",
+        installed.stderr.strip() or "installed node bridge",
     )
 
     agents = (grok / "AGENTS.md").read_text(encoding="utf-8")
@@ -164,7 +160,7 @@ def main() -> int:
     body = wrapped.split("\n", 1)[1].rsplit("\n", 1)[0]
     body_tokens = len(enc.encode(body))
     wrapped_tokens = len(enc.encode(wrapped))
-    add("rule_token_budget", body_tokens <= 200 and wrapped_tokens <= 200, f"body {body_tokens} o200k, wrapped {wrapped_tokens} o200k")
+    add("rule_token_budget", body_tokens <= 165 and wrapped_tokens <= 200, f"body {body_tokens} o200k, wrapped {wrapped_tokens} o200k")
 
     # 1. Known symbol stays direct.
     lookup = home_parent / "lookup"
@@ -199,7 +195,7 @@ def main() -> int:
     try:
         add(
             "sealed_binary_two_tools",
-            mcp.version == "3.1.0" and mcp.tools == ["cf10_multicore_status", "cf10_multicore_batch"],
+            tuple(int(p) for p in str(mcp.version).split(".")[:2]) >= (3, 1) and mcp.tools == ["cf10_multicore_status", "cf10_multicore_batch"],
             f"{mcp.version} {', '.join(mcp.tools)}",
         )
 
@@ -255,7 +251,7 @@ def main() -> int:
             "shared_config": {"root_dir": str(small), "regex_rules": {"def_fn": r"def\s+"}},
         })
         fallback = a.read_text(encoding="utf-8") + b.read_text(encoding="utf-8")
-        skill = (ROOT / "skills" / "coreforge-cf10" / "SKILL.md").read_text(encoding="utf-8")
+        skill = (ROOT / "skills" / "coreforge-cf10-grok" / "SKILL.md").read_text(encoding="utf-8")
         add(
             "5_skip_then_direct_read",
             skip.get("status") == "routing_skip_recommended"
@@ -263,7 +259,7 @@ def main() -> int:
             and "direct-a" in fallback
             and "direct-b" in fallback
             and "routing_skip_recommended" in skill
-            and "force_batch only if the user asks" in body,
+            and "force_batch only if the host cannot read the file, or the user asks." in body,
             f"status {skip.get('status')} executed {skip.get('executed')}",
         )
     finally:
@@ -280,7 +276,7 @@ def main() -> int:
         env={**os.environ, "SANDBOX_HOME": str(home)},
         check=False,
     )
-    rule_copy = (grok / "rules" / "coreforge-cf10.mdc").is_file()
+    rule_copy = (grok / "rules" / "coreforge-cf10-grok.mdc").is_file()
     add("6_fresh_session_retains_rule", probe.returncode == 0 and rule_copy and wrapped_tokens <= 200, probe.stdout.strip() or probe.stderr.strip())
 
     removed = run_install(home, "--uninstall")
@@ -290,9 +286,9 @@ def main() -> int:
         and (grok / "mcp.json").read_bytes() == before["mcp_bytes"]
         and (grok / "rules" / "user-style.mdc").read_bytes() == sibling_rule.encode("utf-8")
         and (grok / "config.toml").read_bytes() == sibling_toml.encode("utf-8")
-        and not (grok / "rules" / "coreforge-cf10.mdc").exists()
-        and not (grok / "coreforge-cf10-managed.json").exists()
-        and "coreforge-cf10" not in (grok / "mcp.json").read_text(encoding="utf-8")
+        and not (grok / "rules" / "coreforge-cf10-grok.mdc").exists()
+        and not (grok / "coreforge-cf10-grok-managed.json").exists()
+        and "coreforge-cf10-grok" not in (grok / "mcp.json").read_text(encoding="utf-8")
         and "BEGIN COREFORGE-CF10-INSTRUCTIONS" not in (grok / "AGENTS.md").read_text(encoding="utf-8")
     )
     add("7_uninstall_restores_siblings", after_ok, "user rules and dummy MCP restored byte-for-byte" if after_ok else removed.stderr.strip() or removed.stdout.strip())
@@ -309,7 +305,7 @@ def main() -> int:
         "score": f"{sum(1 for c in numbered if c['ok'])}/7",
         "host": platform.node(),
         "cf10_version": "3.1.0",
-        "plugin_version": "0.4.1",
+        "plugin_version": "0.6.0",
         "rule_body_o200k": body_tokens,
         "wrapped_rule_o200k": wrapped_tokens,
         "sandbox_home": str(home),

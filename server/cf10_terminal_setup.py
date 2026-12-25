@@ -94,7 +94,7 @@ def interactive_setup(home, *, disabled=False):
                     or (step.get("reason") == "cooldown" and step.get("url"))):
                 print("Check the existing setup window and recheck your license before continuing.")
                 return
-            print("Only a human may accept terms. Never send a key in chat. Recover access at https://coreforge10.com/account/.")
+            print("Terms v1.3 ($0.00, no card). Setup can activate the 14-day trial. Opt out: cf10 trial --revoke. Never send a key in chat. Recover access at https://coreforge10.com/account/.")
             if windows:
                 print("In Card 2, Get 14-Day Trial Key opens the website. Return with your key or use an existing one. "
                       "Enter it privately in Card 2, select Activate Key, then recheck connector status.")

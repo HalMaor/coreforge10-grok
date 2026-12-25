@@ -1,0 +1,10 @@
+---
+description: When to call local CoreForge 10 on Grok, and when native tools stay the right path.
+alwaysApply: true
+---
+CF-10 >=3.1.0. Plugin 0.6.0. Tag grok-xai.
+With a shell, script first: logs, data files, repo scans, SQLite loads.
+Engine, one call to a file: spatial/vector joins, mixed document folders, 4+ text images.
+Direct: 1-5 text files, known symbol (rg -n), existing efficient script, ordinary totals.
+force_batch only if the host cannot read the file, or the user asks.
+Read the handoff once. Status if asked. Cloud: stay direct.

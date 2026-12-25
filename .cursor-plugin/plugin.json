@@ -1,7 +1,7 @@
 {
-  "name": "coreforge-cf10",
-  "version": "0.5.4",
-  "description": "User-selected Grok Build routing for local CoreForge 10. Always-on rule plus on-demand skill. Default MCP is the 2-tool cf10-agent. cf10-mcp is the fallback only. The launcher exports CF10_CANONICAL_BIN. Does not ship the sealed binary.",
+  "name": "coreforge-cf10-grok",
+  "version": "0.6.0",
+  "description": "Grok Build routing for local CoreForge 10 desktop compute. Always-on rule plus on-demand skill. Default MCP is the 2-tool cf10-agent. Does not ship the sealed binary.",
   "author": {
     "name": "Accurate Ventures LLC",
     "email": "admin@coreforge10.com"
@@ -10,6 +10,7 @@
   "keywords": [
     "coreforge",
     "cf10",
+    "grok",
     "local-offload"
   ],
   "rules": "rules/",

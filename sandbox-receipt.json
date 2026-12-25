@@ -3,12 +3,12 @@
   "score": "7/7",
   "host": "hecate",
   "cf10_version": "3.1.0",
-  "plugin_version": "0.4.0",
-  "rule_body_o200k": 176,
-  "wrapped_rule_o200k": 200,
-  "sandbox_home": "/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-tmzhp73n/home",
-  "sandbox_parent": "/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-tmzhp73n",
-  "package": "/Users/ryanpaulpetersen/MCP-CF9/plugins/grok-build",
+  "plugin_version": "0.6.0",
+  "rule_body_o200k": 118,
+  "wrapped_rule_o200k": 142,
+  "sandbox_home": "/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-ieb0icxk/home",
+  "sandbox_parent": "/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-ieb0icxk",
+  "package": "/Users/ryanpaulpetersen/cf10-plugin-lanes/coreforge10-grok",
   "checks": [
     {
       "name": "dry_run_writes_nothing",
@@ -18,12 +18,12 @@
     {
       "name": "install",
       "ok": true,
-      "detail": "installed cf10-agent"
+      "detail": "installed node bridge"
     },
     {
       "name": "rule_token_budget",
       "ok": true,
-      "detail": "body 176 o200k, wrapped 200 o200k"
+      "detail": "body 118 o200k, wrapped 142 o200k"
     },
     {
       "name": "1_known_symbol_stays_direct",
@@ -38,7 +38,7 @@
     {
       "name": "sealed_binary_two_tools",
       "ok": true,
-      "detail": "3.1.0 cf10_multicore_status, cf10_multicore_batch"
+      "detail": "3.1.6 cf10_multicore_status, cf10_multicore_batch"
     },
     {
       "name": "3_bulk_html_complete_sink",
@@ -68,7 +68,7 @@
     {
       "name": "missing_binary_notice",
       "ok": true,
-      "detail": "NOTICE: cf10-agent is missing or not executable at /private/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-tmzhp73n/no-such-cf10-mcp. The routing rule can still be installed. Desktop and CLI need the sealed CF-10 >= 3.1.0 binary at ~/.local/bin/cf10-agent. If only cf10 is present, use `cf10 run-batch`. Cloud agents have no local binary: stay on direct tools and do not invent a batch result."
+      "detail": "NOTICE: cf10-agent is missing or not executable at /private/var/folders/zg/rszb3bg54xgdp5tr1rs2wfqr0000gn/T/cf10-grok-plugin-ieb0icxk/no-such-cf10-mcp. The routing rule can still be installed. Desktop and CLI need the sealed CF-10 >= 3.1.0 binary at ~/.local/bin/cf10-agent. If that server is missing, cf10-mcp is the fallback only. Cloud agents have no local binary: stay on direct tools and do not invent a batch result."
     }
   ]
 }
